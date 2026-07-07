@@ -38,6 +38,7 @@ type config struct {
 	userAgent  string
 	rateLimit  int
 	filterCode int
+	skip404    bool
 	wordlist   string
 	subdomainList string
 	paramsWordlist string
@@ -103,6 +104,7 @@ func run() int {
 	flag.StringVar(&cfg.userAgent, "A", "AkRecon/1.0", "custom User-Agent header")
 	flag.IntVar(&cfg.rateLimit, "rate", 0, "max requests per second (0 = no limit)")
 	flag.IntVar(&cfg.filterCode, "filter", 0, "only show results matching this status code (e.g. 200)")
+	flag.BoolVar(&cfg.skip404, "skip404", false, "skip responses matching a custom 404 page (probes a random path first)")
 	flag.StringVar(&cfg.wordlist, "wordlist", "", "custom wordlist path for directory busting")
 	flag.StringVar(&cfg.subdomainList, "subs-wordlist", "", "custom subdomain wordlist path")
 	flag.StringVar(&cfg.paramsWordlist, "params-wordlist", "", "custom parameter names wordlist for fuzzing")
@@ -205,6 +207,7 @@ func run() int {
 					Wordlist:   wordlist,
 					Workers:    cfg.workers,
 					FilterCode: cfg.filterCode,
+					Skip404:    cfg.skip404,
 					Verbose:    cfg.verbose,
 					ClientCfg:  clientCfg,
 				}

@@ -2,14 +2,21 @@ package buster
 
 import (
 	"context"
+	"crypto/md5"
 	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/akrecon/internal/scanner"
 	"github.com/akrecon/internal/util"
 )
+
+type NotFoundSig struct {
+	BodySize int
+	BodyHash string
+}
 
 type Result struct {
 	URL        string
@@ -25,8 +32,22 @@ type Config struct {
 	Wordlist   []string
 	Workers    int
 	FilterCode int
+	Skip404    bool
 	Verbose    bool
 	ClientCfg  util.ClientConfig
+}
+
+func detectNotFound(ctx context.Context, baseURL string, cfg util.ClientConfig) *NotFoundSig {
+	probe := fmt.Sprintf("akrecon-%d", time.Now().UnixNano())
+	res := scanner.Scan(ctx, baseURL+"/"+probe, cfg)
+	if res.Error != "" || res.StatusCode != 200 {
+		return nil
+	}
+	h := md5.Sum([]byte(res.Body))
+	return &NotFoundSig{
+		BodySize: res.BodySize,
+		BodyHash: fmt.Sprintf("%x", h),
+	}
 }
 
 func Run(ctx context.Context, cfg Config, results chan<- Result) error {
@@ -38,6 +59,19 @@ func Run(ctx context.Context, cfg Config, results chan<- Result) error {
 	}
 
 	baseURL := strings.TrimRight(cfg.BaseURL, "/")
+
+	var notFound *NotFoundSig
+	if cfg.Skip404 {
+		notFound = detectNotFound(ctx, baseURL, cfg.ClientCfg)
+		if notFound != nil {
+			if cfg.Verbose {
+				fmt.Printf("Custom 404 page detected (%d bytes, md5:%s). Skipping matching responses.\n", notFound.BodySize, notFound.BodyHash)
+			}
+		} else if cfg.Verbose {
+			fmt.Println("No custom 404 page detected (server returns real 404s).")
+		}
+	}
+
 	jobs := make(chan string, len(cfg.Wordlist))
 	var wg sync.WaitGroup
 	var progress atomic.Int64
@@ -78,6 +112,12 @@ func Run(ctx context.Context, cfg Config, results chan<- Result) error {
 				}
 				if cfg.FilterCode > 0 && res.StatusCode != cfg.FilterCode {
 					continue
+				}
+				if notFound != nil && res.BodySize == notFound.BodySize {
+					h := md5.Sum([]byte(res.Body))
+					if fmt.Sprintf("%x", h) == notFound.BodyHash {
+						continue
+					}
 				}
 
 				select {

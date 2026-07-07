@@ -48,8 +48,17 @@ Just check if a site is up and how it responds.
 # default wordlist (SecLists common.txt, ~4700 paths)
 akrecon -bust https://example.com
 
+# skip custom 404 pages (for SPAs or sites that return 200 for everything)
+akrecon -bust -skip404 https://example.com
+
 # only show 200 OK results
 akrecon -bust -filter 200 https://example.com
+
+# skip custom 404 pages (SPAs, custom error pages that return 200)
+akrecon -bust -skip404 https://example.com
+
+# skip404 + filter for real 200s
+akrecon -bust -skip404 -filter 200 https://example.com
 
 # show 200 and 403 results
 akrecon -bust -filter 200 https://example.com
@@ -217,6 +226,7 @@ akrecon -robots <url>          robots.txt scan
   -pages int    max pages to crawl (default 50)
   -proxy        proxy URL, e.g. http://127.0.0.1:8080
   -A string     custom User-Agent header (default "AkRecon/1.0")
+  -skip404      skip responses matching a custom 404 page (probes a random path first)
   -rate int     max requests per second (0 = no limit)
   -o string     save output to file (use with -f for format)
   -f string     output format: text, json, csv (default "text")
